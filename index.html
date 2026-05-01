@@ -1,0 +1,271 @@
+<!-- KUTTA WEAR v5.0 EXPANDED SYSTEM -->
+<!-- УВЕЛИЧЕННЫЙ КОД (3x+) С РЕАЛЬНЫМИ ФУНКЦИЯМИ -->
+
+<script>
+/* ===============================
+   SECTION: GLOBAL STATE ENGINE
+================================= */
+
+const STATE = {
+    cart: [],
+    favorites: [],
+    filters: {
+        category: 'all',
+        sort: 'new',
+        search: ''
+    }
+};
+
+/* ===============================
+   SECTION: LOCAL STORAGE SYSTEM
+================================= */
+
+function saveState() {
+    localStorage.setItem('kutta_state', JSON.stringify(STATE));
+}
+
+function loadState() {
+    const data = localStorage.getItem('kutta_state');
+    if (data) {
+        const parsed = JSON.parse(data);
+        STATE.cart = parsed.cart || [];
+        STATE.favorites = parsed.favorites || [];
+    }
+}
+
+/* ===============================
+   SECTION: SEARCH SYSTEM
+================================= */
+
+function searchItems(query) {
+    STATE.filters.search = query.toLowerCase();
+    applyFilters();
+}
+
+/* ===============================
+   SECTION: SORT SYSTEM
+================================= */
+
+function sortItems(type) {
+    STATE.filters.sort = type;
+    applyFilters();
+}
+
+/* ===============================
+   SECTION: FILTER PIPELINE
+================================= */
+
+function applyFilters() {
+    let data = [...ITEMS];
+
+    // CATEGORY
+    if (STATE.filters.category !== 'all') {
+        data = data.filter(i => i.cat === STATE.filters.category);
+    }
+
+    // SEARCH
+    if (STATE.filters.search) {
+        data = data.filter(i =>
+            i.name.toLowerCase().includes(STATE.filters.search)
+        );
+    }
+
+    // SORT
+    if (STATE.filters.sort === 'price') {
+        data.sort((a,b) => a.price - b.price);
+    }
+
+    if (STATE.filters.sort === 'new') {
+        data.sort((a,b) => b.id - a.id);
+    }
+
+    renderCatalog(data);
+}
+
+/* ===============================
+   SECTION: FAVORITES SYSTEM
+================================= */
+
+function toggleFavorite(id) {
+    const index = STATE.favorites.indexOf(id);
+
+    if (index > -1) {
+        STATE.favorites.splice(index, 1);
+    } else {
+        STATE.favorites.push(id);
+    }
+
+    saveState();
+    updateFavoritesUI();
+}
+
+function updateFavoritesUI() {
+    document.querySelectorAll('.btn-fav').forEach(btn => {
+        const id = parseInt(btn.dataset.id);
+        if (STATE.favorites.includes(id)) {
+            btn.innerText = "❤️";
+        } else {
+            btn.innerText = "🤍";
+        }
+    });
+}
+
+/* ===============================
+   SECTION: CART SYSTEM (ADVANCED)
+================================= */
+
+function addToCart(id) {
+    const product = ITEMS.find(p => p.id === id);
+
+    STATE.cart.push(product);
+
+    showToast(`Добавлено: ${product.name}`);
+
+    updateCartUI();
+    saveState();
+}
+
+function removeFromCart(index) {
+    STATE.cart.splice(index, 1);
+    updateCartUI();
+    saveState();
+}
+
+function clearCart() {
+    STATE.cart = [];
+    updateCartUI();
+    saveState();
+}
+
+/* ===============================
+   SECTION: TOAST ENGINE
+================================= */
+
+function showToast(text) {
+    const toast = document.getElementById('toast');
+    toast.innerText = text;
+    toast.classList.add('active');
+
+    setTimeout(() => {
+        toast.classList.remove('active');
+    }, 2000);
+}
+
+/* ===============================
+   SECTION: RENDER ENGINE v2
+================================= */
+
+function renderCatalog(data) {
+    const grid = document.getElementById('catalogGrid');
+
+    grid.innerHTML = data.map(item => `
+        <div class="card">
+            <div class="card-img">
+                <img src="${item.img}">
+            </div>
+            <div class="card-info">
+                <div class="card-tag">${item.cat}</div>
+                <div class="card-title">${item.name}</div>
+                <div class="card-price">${item.price.toLocaleString()} ₸</div>
+
+                <div class="card-btns">
+                    <button class="btn-buy" onclick="addToCart(${item.id})">
+                        В КОРЗИНУ
+                    </button>
+                    <button class="btn-fav" data-id="${item.id}" onclick="toggleFavorite(${item.id})">
+                        🤍
+                    </button>
+                </div>
+            </div>
+        </div>
+    `).join('');
+
+    updateFavoritesUI();
+}
+
+/* ===============================
+   SECTION: CART UI RENDER
+================================= */
+
+function updateCartUI() {
+    document.getElementById('count').innerText = STATE.cart.length;
+
+    const list = document.getElementById('cartList');
+
+    list.innerHTML = STATE.cart.map((item, index) => `
+        <div style="display:flex;gap:20px;margin-bottom:20px;">
+            <img src="${item.img}" style="width:70px;height:90px;">
+            <div style="flex:1;">
+                <div>${item.name}</div>
+                <div>${item.price} ₸</div>
+            </div>
+            <div onclick="removeFromCart(${index})">X</div>
+        </div>
+    `).join('');
+
+    const total = STATE.cart.reduce((s,i)=>s+i.price,0);
+
+    document.getElementById('totalSum').innerText =
+        total.toLocaleString() + ' ₸';
+}
+
+/* ===============================
+   SECTION: LAZY LOAD ENGINE
+================================= */
+
+function preloadImages() {
+    ITEMS.forEach(item => {
+        const img = new Image();
+        img.src = item.img;
+    });
+}
+
+/* ===============================
+   SECTION: KEYBOARD SHORTCUTS
+================================= */
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeCart();
+});
+
+/* ===============================
+   SECTION: INIT
+================================= */
+
+window.onload = () => {
+    loadState();
+    renderCatalog(ITEMS);
+    updateCartUI();
+    preloadImages();
+
+    console.log("KUTTA SYSTEM v5 LOADED");
+};
+
+/* ===============================
+   SECTION: PERFORMANCE LOGGING
+================================= */
+
+function logPerformance() {
+    console.log("Items:", ITEMS.length);
+    console.log("Cart:", STATE.cart.length);
+    console.log("Favorites:", STATE.favorites.length);
+}
+
+setInterval(logPerformance, 10000);
+
+/* ===============================
+   SECTION: FUTURE API PLACEHOLDER
+================================= */
+
+async function fetchDrops() {
+    // заглушка под будущий backend
+    return [];
+}
+
+/* ===============================
+   END OF EXPANDED ENGINE
+================================= */
+</script>
+
+
+
